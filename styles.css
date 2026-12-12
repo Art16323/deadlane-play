@@ -6,6 +6,10 @@
   --amber: #ffc46a;
   --text: #edf5f8;
   --muted: #91a8b8;
+  --safe-t: env(safe-area-inset-top,0px);
+  --safe-r: env(safe-area-inset-right,0px);
+  --safe-b: env(safe-area-inset-bottom,0px);
+  --safe-l: env(safe-area-inset-left,0px);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
@@ -22,21 +26,37 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--text); ou
   inset: 0;
   height: 100vh;
   height: 100dvh;
-  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   display: flex;
   justify-content: center;
   background: radial-gradient(ellipse at 50% 30%, #17354a, var(--ink) 65%);
 }
+#safe-probe { position:fixed;inset:0;pointer-events:none;visibility:hidden;padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l) }
+/* Keep the old player safe while a browser still has the previous build config. */
+html.legacy-player #viewport { padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l) }
+#game-container .screen { inset:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l) }
+html.legacy-player #game-container .screen { inset:0 }
 #game-container { width: 100%; height: 100%; position: relative; overflow: hidden; background: var(--ink); }
 #unity-canvas { display: block; width: 100%; height: 100%; border: 0; outline: 0; background: var(--ink); touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .screen { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; background: var(--ink); }
 .welcome { padding: clamp(18px, 3.2vh, 30px) clamp(24px, 7vw, 38px) 18px; }
 .topline { display: flex; align-items: center; gap: 8px; color: #b5cad6; font-size: 9px; letter-spacing: 2.2px; font-weight: 700; }
 .signal { width: 5px; height: 5px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px #59e7ed85; }
-.art { flex: 1; position: relative; min-height: 90px; max-height: 40vh; margin: 23px -38px -17px; overflow: hidden; }
-.art img { display: block; position: absolute; width: 100%; height: 100%; object-fit: cover; object-position: 50% 31%; opacity: .86; }
-.art-shade { position: absolute; inset: 0; background: linear-gradient(180deg, #0915220a 0%, #09152200 40%, var(--ink) 100%), linear-gradient(90deg, #09152228, transparent 50%, #09152228); }
-.art-mark { position: absolute; top: 15px; right: 25px; text-align: right; font-size: 7px; letter-spacing: 1.1px; line-height: 1.65; color: #ddf2f7a6; }
+.screen:is(.welcome,.loading)::before {
+  content: ""; position:absolute; pointer-events:none; z-index:-1;
+  inset:calc(-1 * var(--safe-t)) calc(-1 * var(--safe-r)) calc(-1 * var(--safe-b)) calc(-1 * var(--safe-l));
+  background:linear-gradient(180deg,#071421dd 0%,#09152236 23%,transparent 40%,#091522e8 66%,#07111d 87%),url(assets/avenue.webp) center 30% / cover;
+}
+.topline { color:#e7f2f8; font-weight:750; }
+.build-label {margin-left:auto;letter-spacing:1px;}
+.brand {display:block;width:min(78%,34vh);margin:2vh auto 0;filter:drop-shadow(0 3px 8px #081521c0);}
+.welcome-content {margin-top:auto;}
+.welcome .privacy,.loading .privacy {margin-top:0;color:#9daeba;}
+.welcome .intro {font-weight:750;font-size:clamp(20px,3.3vh,31px);color:#fff;line-height:1.15;letter-spacing:-.4px;}
+.welcome .eyebrow {color:#58f6ff;letter-spacing:1.8px;}
+.screen.loading::before {background-image:linear-gradient(#071421aa,#071421ee 52%,#071421),url(assets/avenue.webp);}
+.loading .brand {margin:0 0 4vh;width:min(60%,25vh);}
+.loading .progress {height:6px;box-shadow:0 0 15px #1ce8fc30;}
+.loading #progress-fill {background:var(--cyan);}
 .welcome-content { position: relative; z-index: 1; padding-top: 18px; }
 .eyebrow { margin: 0 0 10px; color: var(--cyan); font-size: 9px; font-weight: 750; letter-spacing: 2.8px; }
 h1 { font-family: Impact, "Arial Narrow", sans-serif; font-size: clamp(40px, 12vw, 59px); font-weight: 900; letter-spacing: 1px; margin: 0; line-height: 1; }
@@ -72,6 +92,9 @@ pre { max-height: 130px; overflow: auto; white-space: pre-wrap; overflow-wrap: a
 .phone-mark::after { content: ""; position: absolute; width: 9px; height: 2px; border-radius: 1px; background: var(--cyan); bottom: 5px; left: 9px; }
 .noscript { position: absolute; inset: 0; z-index: 10; display: grid; place-content: center; padding: 30px; color: var(--text); background: var(--ink); line-height: 1.7; text-align: center; }
 @media (pointer: fine) and (min-width: 700px) { #game-container { max-width: calc(100vh * .5625); max-width: calc(100dvh * .5625); box-shadow: 0 0 0 1px #415b6925, 0 0 100px #0007; } }
-@media (max-height: 680px) and (orientation: portrait) { .welcome { padding-top: 17px; padding-bottom: 12px; } .art { margin-top: 14px; max-height: 30vh; } .welcome-content { padding-top: 10px; } .intro { margin: 12px 0 18px; font-size: 13px; } .primary { min-height: 52px; } .controls { margin-top: 12px; } .privacy { padding-top: 16px; } }
+@media (max-height: 680px) and (orientation: portrait) { .welcome { padding-top: 17px; padding-bottom: 12px; } .welcome-content { padding-top: 10px; } .intro { margin: 12px 0 18px; } .primary { min-height: 52px; } .controls { margin-top: 12px; } .privacy { padding-top: 16px; } .welcome::before { background-color:var(--ink); } .welcome-content {text-shadow:0 2px 6px var(--ink)} }
 @media (orientation: landscape) { .is-mobile #orientation-hint { display: flex; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+.welcome .primary {background:linear-gradient(165deg,#59f5ff,#08cde5);color:#001926;clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px);border-radius:0;text-transform:uppercase;letter-spacing:1.2px}
+.welcome .primary:focus-visible {outline-offset:-5px;outline-color:var(--ink)}
+.welcome h1 span,.loading-number {color:var(--cyan)}

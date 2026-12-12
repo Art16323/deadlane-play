@@ -1,10 +1,11 @@
 {
-  "loaderUrl": "Build/6eb2bac1a94a1da2f869fe9ceb888c62.loader.js",
-  "dataUrl": "Build/2b6e575ccd0e557bc97fbd46bd78fd74.data.unityweb",
+  "loaderUrl": "Build/dc42a5fc7d216618e773b060c95bc2ec.loader.js",
+  "dataUrl": "Build/9aa70f500cb52383a35c1b084890465a.data.unityweb",
   "frameworkUrl": "Build/c4c2d7af77295387bf8099c25d868425.framework.js.unityweb",
-  "codeUrl": "Build/27133b855381e450fd32aaa5f0954106.wasm.unityweb",
+  "codeUrl": "Build/5cd0b4ca515883581a89f3a022b2e0b1.wasm.unityweb",
   "streamingAssetsUrl": "StreamingAssets",
   "companyName": "ZombieSquadStudio",
   "productName": "DEADLANE",
-  "productVersion": "0.6.0"
+  "productVersion": "0.7.0",
+  "safeAreaVersion": 1
 }

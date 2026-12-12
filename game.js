@@ -13,7 +13,50 @@
   const progressNumber = document.getElementById("progress-number");
   const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const devicePixelRatio = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5);
+  // Match the CSS rule that covers the canvas with #orientation-hint.
+  const landscape = isMobile && window.matchMedia?.("(orientation: landscape)");
+  // Keep the UI sharp independently of the adaptive 3D render scale.
+  const devicePixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+  const safeProbe = document.getElementById("safe-probe");
+  let needsInsets = false;
+  let pendingFrame = 0;
+  let lastInsets;
+  function reportInsets() {
+    pendingFrame = 0;
+    if (!unityInstance || failed || !needsInsets) return;
+    const box = canvas.getBoundingClientRect();
+    if (!(box.width > 0) || !(box.height > 0)) return;
+    const css = getComputedStyle(safeProbe);
+    const px = key => Math.max(0, parseFloat(css[key]) || 0);
+    // Intersect the device's safe rectangle with the canvas, then use fractions.
+    // CSS, canvas pixels, device DPR and a partial-width desktop player may differ.
+    const safe = safeProbe.getBoundingClientRect();
+    const insets = [
+      (safe.left + px("paddingLeft") - box.left) / box.width,
+      (box.bottom - safe.bottom + px("paddingBottom")) / box.height,
+      (box.right - safe.right + px("paddingRight")) / box.width,
+      (safe.top + px("paddingTop") - box.top) / box.height
+    ].map(n => Math.round(Math.max(0, Math.min(0.35, n)) * 100000));
+    const payload = insets.join(",");
+    if (payload === lastInsets) return;
+    if (sendToGame("SetSafeInsets", payload)) lastInsets = payload;
+  }
+  function queueInsets() {
+    if (needsInsets && !pendingFrame) pendingFrame = requestAnimationFrame(reportInsets);
+  }
+  function observeInsets() {
+    if (!needsInsets) return;
+    window.addEventListener("resize", queueInsets);
+    window.addEventListener("orientationchange", queueInsets);
+    window.visualViewport?.addEventListener("resize", queueInsets);
+    window.addEventListener("pageshow", queueInsets);
+    if (window.ResizeObserver) {
+      const observer = new ResizeObserver(queueInsets);
+      observer.observe(canvas);
+      observer.observe(safeProbe);
+    }
+    reportInsets();
+  }
   let unityInstance = null;
   let started = false;
   let failed = false;
@@ -61,12 +104,25 @@
   }
 
   function sendToGame(method, value) {
-    if (!unityInstance || failed) return;
+    if (!unityInstance || failed) return false;
     try {
       unityInstance.SendMessage("WebRuntimeBridge", method, value);
+      return true;
     } catch (error) {
       console.warn("DEADLANE browser bridge:", error);
+      return false;
     }
+  }
+
+  let pageAway = false;
+  let playerHidden = false;
+  function syncVisibility(reason) {
+    const pageHidden = pageAway || document.hidden;
+    const hidden = pageHidden || !!landscape?.matches;
+    // Keep real lifecycle notifications (including pagehide saves). A visible
+    // tab in landscape is still covered. OnPageShown restores only menu motion.
+    if (hidden === playerHidden && (reason === "orientation" || (hidden && !pageHidden))) return;
+    if (sendToGame(hidden ? "OnPageHidden" : "OnPageShown", reason)) playerHidden = hidden;
   }
 
   async function readConfig() {
@@ -106,6 +162,9 @@
         throw new Error("В этом браузере недоступен WebAssembly. Попробуй актуальную версию Safari или Chrome.");
       }
       const build = await readConfig();
+      needsInsets = build.safeAreaVersion === 1;
+      document.documentElement.classList.toggle("legacy-player", !needsInsets);
+      delete build.safeAreaVersion;
       if (failed) return;
       await loadLoader(build.loaderUrl);
       if (failed) return;
@@ -134,7 +193,8 @@
       clearWatchdog();
       setProgress(1);
       sendToGame("ConfigureMobile", isMobile ? "1" : "0");
-      if (document.hidden) sendToGame("OnPageHidden", "visibilitychange");
+      observeInsets();
+      syncVisibility(document.hidden || pageAway ? "visibilitychange" : "orientation");
       loading.hidden = true;
       canvas.focus({ preventScroll: true });
     } catch (error) {
@@ -144,14 +204,23 @@
 
   playButton.addEventListener("click", startGame);
   retryButton.addEventListener("click", () => window.location.reload());
+  if (landscape) {
+    const onRotation = () => syncVisibility("orientation");
+    if (landscape.addEventListener) landscape.addEventListener("change", onRotation);
+    else landscape.addListener(onRotation);
+  }
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) sendToGame("OnPageHidden", "visibilitychange");
-    else sendToGame("OnPageShown", "visibilitychange");
+    if (!document.hidden) pageAway = false;
+    syncVisibility("visibilitychange");
   });
-  window.addEventListener("pagehide", () => sendToGame("OnPageHidden", "pagehide"));
+  window.addEventListener("pagehide", () => {
+    pageAway = true;
+    syncVisibility("pagehide");
+  });
   window.addEventListener("pageshow", (event) => {
+    pageAway = false;
     if (event.persisted && started && !unityInstance) window.location.reload();
-    else if (!document.hidden) sendToGame("OnPageShown", "pageshow");
+    else if (!document.hidden) syncVisibility("pageshow");
   });
   canvas.addEventListener("webglcontextlost", () => {
     showError("WebGL context lost", "Браузер освободил память игры. Закрой лишние вкладки и запусти игру снова.");
