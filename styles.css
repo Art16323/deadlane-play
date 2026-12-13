@@ -17,25 +17,29 @@
 
 * { box-sizing: border-box; }
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
-body { background: var(--ink); color: var(--text); }
+/* The fallback is behind the canvas, never an overlay hiding unrendered pixels. */
+html { background:#102333; }
+body { background:linear-gradient(180deg,#153147b8,#102333aa 55%,#071825c9),url(assets/avenue.webp) center / cover fixed; color:var(--text); }
 button { font: inherit; }
 button:focus-visible, summary:focus-visible { outline: 3px solid var(--text); outline-offset: 5px; }
 [hidden] { display: none !important; }
 #viewport {
   position: fixed;
-  inset: 0;
+  top:var(--view-y,0px); left:var(--view-x,0px);
+  width:var(--view-w,100%);
   height: 100vh;
   height: 100dvh;
+  height:var(--view-h,100dvh);
   display: flex;
   justify-content: center;
-  background: radial-gradient(ellipse at 50% 30%, #17354a, var(--ink) 65%);
+  background:transparent;
 }
-#safe-probe { position:fixed;inset:0;pointer-events:none;visibility:hidden;padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l) }
+#safe-probe { position:fixed;top:var(--view-y,0px);left:var(--view-x,0px);width:var(--view-w,100%);height:var(--view-h,100dvh);pointer-events:none;visibility:hidden;padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l) }
 /* Keep the old player safe while a browser still has the previous build config. */
 html.legacy-player #viewport { padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l) }
 #game-container .screen { inset:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l) }
 html.legacy-player #game-container .screen { inset:0 }
-#game-container { width: 100%; height: 100%; position: relative; overflow: hidden; background: var(--ink); }
+#game-container { width: 100%; height: 100%; position: relative; overflow: hidden; background:transparent; }
 #unity-canvas { display: block; width: 100%; height: 100%; border: 0; outline: 0; background: var(--ink); touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .screen { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; background: var(--ink); }
 .welcome { padding: clamp(18px, 3.2vh, 30px) clamp(24px, 7vw, 38px) 18px; }
@@ -98,3 +102,5 @@ pre { max-height: 130px; overflow: auto; white-space: pre-wrap; overflow-wrap: a
 .welcome .primary {background:linear-gradient(165deg,#59f5ff,#08cde5);color:#001926;clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px);border-radius:0;text-transform:uppercase;letter-spacing:1.2px}
 .welcome .primary:focus-visible {outline-offset:-5px;outline-color:var(--ink)}
 .welcome h1 span,.loading-number {color:var(--cyan)}
+
+@media (display-mode: standalone) { .is-mobile #game-container { max-width:none;box-shadow:none; } }

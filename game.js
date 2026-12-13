@@ -16,13 +16,47 @@
   // Match the CSS rule that covers the canvas with #orientation-hint.
   const landscape = isMobile && window.matchMedia?.("(orientation: landscape)");
   // Keep the UI sharp independently of the adaptive 3D render scale.
-  const devicePixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+  const isPhone = /iPhone|iPod/i.test(navigator.userAgent);
+  const weakDevice = (navigator.deviceMemory > 0 && navigator.deviceMemory <= 4) ||
+    (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4);
+  const nativeDpr = Math.max(1, Number(window.devicePixelRatio) || 1);
+  const devicePixelRatio = Math.min(nativeDpr, isPhone && nativeDpr >= 3 && !weakDevice ? 2 : 1.5);
+  const standalone = window.matchMedia?.("(display-mode: standalone)");
+  // CSS dvh can remain at the pre-launch Safari size in an installed iOS app.
+  // Use the physical CSS screen only for a full-width standalone window. Ordinary
+  // Safari follows its visible viewport; browser toolbars are not drawable web UI.
+  function syncViewport() {
+    const vv = window.visualViewport;
+    if (vv && Math.abs((vv.scale || 1) - 1) > .02) return; // Do not resize/stretch during pinch zoom.
+    const finite = value => Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : 0;
+    let width = finite(vv?.width) || finite(window.innerWidth);
+    let height = finite(vv?.height) || finite(window.innerHeight);
+    if (!width || !height) return;
+    let x = Math.max(0, Number(vv?.offsetLeft) || 0), y = Math.max(0, Number(vv?.offsetTop) || 0);
+    const installed = navigator.standalone === true || !!standalone?.matches;
+    if (installed && isMobile) {
+      const a = finite(window.screen?.width), b = finite(window.screen?.height);
+      const horizontal = window.innerWidth > window.innerHeight;
+      const screenWidth = horizontal ? Math.max(a, b) : Math.min(a, b);
+      const screenHeight = horizontal ? Math.min(a, b) : Math.max(a, b);
+      // Do not expand an iPad multitasking window to the entire device screen.
+      if (screenWidth && Math.abs(screenWidth - width) <= 8 && screenHeight >= height) {
+        width = screenWidth; height = screenHeight; x = y = 0;
+      }
+    }
+    const style = document.documentElement.style;
+    for (const [key, value] of Object.entries({"--view-w":width,"--view-h":height,"--view-x":x,"--view-y":y})) {
+      const px = `${Math.round(value * 100) / 100}px`;
+      if (style.getPropertyValue(key) !== px) style.setProperty(key, px);
+    }
+  }
   const safeProbe = document.getElementById("safe-probe");
   let needsInsets = false;
   let pendingFrame = 0;
   let lastInsets;
   function reportInsets() {
     pendingFrame = 0;
+    syncViewport();
     if (!unityInstance || failed || !needsInsets) return;
     const box = canvas.getBoundingClientRect();
     if (!(box.width > 0) || !(box.height > 0)) return;
@@ -42,14 +76,10 @@
     if (sendToGame("SetSafeInsets", payload)) lastInsets = payload;
   }
   function queueInsets() {
-    if (needsInsets && !pendingFrame) pendingFrame = requestAnimationFrame(reportInsets);
+    if (!pendingFrame) pendingFrame = requestAnimationFrame(reportInsets);
   }
   function observeInsets() {
     if (!needsInsets) return;
-    window.addEventListener("resize", queueInsets);
-    window.addEventListener("orientationchange", queueInsets);
-    window.visualViewport?.addEventListener("resize", queueInsets);
-    window.addEventListener("pageshow", queueInsets);
     if (window.ResizeObserver) {
       const observer = new ResizeObserver(queueInsets);
       observer.observe(canvas);
@@ -64,6 +94,14 @@
   let loadWatchdog = null;
 
   document.documentElement.classList.toggle("is-mobile", isMobile);
+  syncViewport();
+  window.addEventListener("resize", queueInsets);
+  window.addEventListener("orientationchange", queueInsets);
+  window.addEventListener("pageshow", queueInsets);
+  window.visualViewport?.addEventListener("resize", queueInsets);
+  window.visualViewport?.addEventListener("scroll", queueInsets);
+  if (standalone?.addEventListener) standalone.addEventListener("change", queueInsets);
+  else standalone?.addListener?.(queueInsets);
 
   function setProgress(value) {
     reportedProgress = Math.max(reportedProgress, Math.min(1, Math.max(0, value)));
@@ -205,12 +243,12 @@
   playButton.addEventListener("click", startGame);
   retryButton.addEventListener("click", () => window.location.reload());
   if (landscape) {
-    const onRotation = () => syncVisibility("orientation");
+    const onRotation = () => { queueInsets(); syncVisibility("orientation"); };
     if (landscape.addEventListener) landscape.addEventListener("change", onRotation);
     else landscape.addListener(onRotation);
   }
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) pageAway = false;
+    if (!document.hidden) { pageAway = false; queueInsets(); }
     syncVisibility("visibilitychange");
   });
   window.addEventListener("pagehide", () => {
