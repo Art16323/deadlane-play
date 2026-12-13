@@ -127,9 +127,32 @@
     }, 45000);
   }
 
+  let cancelBattleWarmup = null;
+  function waitForBattleWarmup() {
+    if (failed || window.deadlaneBattleReady === true) return Promise.resolve();
+    return new Promise(resolve => {
+      let poll, timeout;
+      const finish = () => {
+        window.clearTimeout(poll); window.clearTimeout(timeout);
+        cancelBattleWarmup = null; resolve();
+      };
+      const check = () => {
+        if (failed || window.deadlaneBattleReady === true) finish();
+        else poll = window.setTimeout(check, 100);
+      };
+      cancelBattleWarmup = finish;
+      timeout = window.setTimeout(() => {
+        console.warn("DEADLANE battle warmup timed out; continuing with the running player.");
+        finish();
+      }, 8000);
+      check();
+    });
+  }
+
   function showError(error, description) {
     if (failed) return;
     failed = true;
+    cancelBattleWarmup?.();
     clearWatchdog();
     welcome.hidden = true;
     loading.hidden = true;
@@ -199,6 +222,8 @@
         throw new Error("В этом браузере недоступен WebAssembly. Попробуй актуальную версию Safari или Chrome.");
       }
       const build = await readConfig();
+      const needsBattleWarmup = build.battleWarmupVersion === 1;
+      delete build.battleWarmupVersion;
       needsInsets = build.safeAreaVersion === 1;
       document.documentElement.classList.toggle("legacy-player", !needsInsets);
       delete build.safeAreaVersion;
@@ -221,17 +246,25 @@
           else console.info("Unity:", message);
         }
       };
+      if (needsBattleWarmup) window.deadlaneBattleReady = false;
       unityInstance = await window.createUnityInstance(canvas, config, (progress) => {
         if (failed) return;
-        setProgress(progress);
+        setProgress(needsBattleWarmup ? Math.min(progress, .95) : progress);
         armWatchdog();
       });
       if (failed) return;
       clearWatchdog();
-      setProgress(1);
+      if (!needsBattleWarmup) setProgress(1);
       sendToGame("ConfigureMobile", isMobile ? "1" : "0");
       observeInsets();
       syncVisibility(document.hidden || pageAway ? "visibilitychange" : "orientation");
+      if (needsBattleWarmup) {
+        setProgress(.95);
+        status.textContent = "Готовим улицу и бойцов…";
+        await waitForBattleWarmup();
+        if (failed) return;
+        setProgress(1);
+      }
       loading.hidden = true;
       canvas.focus({ preventScroll: true });
     } catch (error) {
