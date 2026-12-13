@@ -22,28 +22,16 @@
   const nativeDpr = Math.max(1, Number(window.devicePixelRatio) || 1);
   const devicePixelRatio = Math.min(nativeDpr, isPhone && nativeDpr >= 3 && !weakDevice ? 2 : 1.5);
   const standalone = window.matchMedia?.("(display-mode: standalone)");
-  // CSS dvh can remain at the pre-launch Safari size in an installed iOS app.
-  // Use the physical CSS screen only for a full-width standalone window. Ordinary
-  // Safari follows its visible viewport; browser toolbars are not drawable web UI.
+  // The installed iOS web view may be shorter than the physical screen.
+  // All interactive pixels and the safe-area probe must fit the actual visible rectangle.
   function syncViewport() {
     const vv = window.visualViewport;
     if (vv && Math.abs((vv.scale || 1) - 1) > .02) return; // Do not resize/stretch during pinch zoom.
     const finite = value => Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : 0;
-    let width = finite(vv?.width) || finite(window.innerWidth);
-    let height = finite(vv?.height) || finite(window.innerHeight);
+    const width = finite(vv?.width) || finite(window.innerWidth);
+    const height = finite(vv?.height) || finite(window.innerHeight);
     if (!width || !height) return;
-    let x = Math.max(0, Number(vv?.offsetLeft) || 0), y = Math.max(0, Number(vv?.offsetTop) || 0);
-    const installed = navigator.standalone === true || !!standalone?.matches;
-    if (installed && isMobile) {
-      const a = finite(window.screen?.width), b = finite(window.screen?.height);
-      const horizontal = window.innerWidth > window.innerHeight;
-      const screenWidth = horizontal ? Math.max(a, b) : Math.min(a, b);
-      const screenHeight = horizontal ? Math.min(a, b) : Math.max(a, b);
-      // Do not expand an iPad multitasking window to the entire device screen.
-      if (screenWidth && Math.abs(screenWidth - width) <= 8 && screenHeight >= height) {
-        width = screenWidth; height = screenHeight; x = y = 0;
-      }
-    }
+    const x = Math.max(0, Number(vv?.offsetLeft) || 0), y = Math.max(0, Number(vv?.offsetTop) || 0);
     const style = document.documentElement.style;
     for (const [key, value] of Object.entries({"--view-w":width,"--view-h":height,"--view-x":x,"--view-y":y})) {
       const px = `${Math.round(value * 100) / 100}px`;
@@ -51,6 +39,17 @@
     }
   }
   const safeProbe = document.getElementById("safe-probe");
+  function effectiveBottom(box, top, bottom) {
+    // On affected Home Screen launches the missing strip is already below the
+    // visible area. Only absorb it when the screen, viewport and inset agree.
+    if (!isPhone || !(navigator.standalone || standalone?.matches) || !top || !bottom ||
+        box.width >= box.height || Math.abs(box.top) > 1 ||
+        Math.abs(box.width-window.screen?.width) > 1 ||
+        Math.abs(box.height-window.innerHeight) > 1) return bottom;
+    const gap = Number(window.screen?.height) - box.height;
+    if (gap >= bottom && Math.abs(gap-top) <= 4) return 0;
+    return bottom;
+  }
   let needsInsets = false;
   let pendingFrame = 0;
   let lastInsets;
@@ -67,7 +66,7 @@
     const safe = safeProbe.getBoundingClientRect();
     const insets = [
       (safe.left + px("paddingLeft") - box.left) / box.width,
-      (box.bottom - safe.bottom + px("paddingBottom")) / box.height,
+      (box.bottom - safe.bottom + effectiveBottom(box, px("paddingTop"), px("paddingBottom"))) / box.height,
       (box.right - safe.right + px("paddingRight")) / box.width,
       (safe.top + px("paddingTop") - box.top) / box.height
     ].map(n => Math.round(Math.max(0, Math.min(0.35, n)) * 100000));

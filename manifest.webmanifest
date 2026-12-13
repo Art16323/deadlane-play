@@ -2,14 +2,14 @@
   "id": "./",
   "name": "DEADLANE",
   "short_name": "DEADLANE",
-  "description": "DEADLANE 0.7.1 — отряд против орды",
+  "description": "DEADLANE 0.7.2 — отряд против орды",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#102333",
-  "theme_color": "#102333",
+  "background_color": "#071522",
+  "theme_color": "#071522",
   "icons": [
     {
       "src": "./assets/app-icon.png",

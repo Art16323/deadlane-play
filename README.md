@@ -1,5 +1,5 @@
 # DEADLANE
 
-Mobile browser demo, Unity WebGL 0.7.1.
+Mobile browser demo, Unity WebGL 0.7.2.
 
 This repository contains the compiled browser distribution. Open the GitHub Pages site to play. Noto font licenses are included in assets/.

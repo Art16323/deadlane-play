@@ -1,6 +1,6 @@
 :root {
   color-scheme: dark;
-  --ink: #091522;
+  --ink: #071522;
   --panel: #102334;
   --cyan: #59e7ed;
   --amber: #ffc46a;
@@ -17,9 +17,9 @@
 
 * { box-sizing: border-box; }
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
-/* The fallback is behind the canvas, never an overlay hiding unrendered pixels. */
-html { background:#102333; }
-body { background:linear-gradient(180deg,#153147b8,#102333aa 55%,#071825c9),url(assets/avenue.webp) center / cover fixed; color:var(--text); }
+/* The iOS standalone gutter can inherit the root color at launch. Match the Unity footer. */
+html,body { background:#071522; }
+body { color:var(--text); }
 button { font: inherit; }
 button:focus-visible, summary:focus-visible { outline: 3px solid var(--text); outline-offset: 5px; }
 [hidden] { display: none !important; }
